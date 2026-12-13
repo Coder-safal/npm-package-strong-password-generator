@@ -2,6 +2,15 @@
   "name": "@coder-safal/strong-password",
   "version": "0.1.1",
   "description": "Dependency-free cryptographic password, random string and passphrase generation for Node.js",
+  "keywords": [
+    "password",
+    "passphrase",
+    "password-generator",
+    "random-string",
+    "crypto",
+    "security",
+    "typescript"
+  ],
   "license": "MIT",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -24,6 +33,7 @@
     "README.md",
     "LICENSE"
   ],
+  "sideEffects": false,
   "engines": {
     "node": ">=22.0.0"
   },
