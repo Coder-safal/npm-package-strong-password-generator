@@ -11,7 +11,7 @@ test('README JavaScript and CommonJS examples execute', () => {
   }
 });
 test('compiled standalone examples execute', () => {
-  for (const example of ['basic', 'custom-policy', 'passphrase'])
+  for (const example of ['basic', 'custom-policy', 'passphrase', 'invalid-input'])
     execFileSync(process.execPath, [`.test/examples/${example}.js`]);
 });
 

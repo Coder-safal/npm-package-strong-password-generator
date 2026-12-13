@@ -2,7 +2,7 @@
 
 A lightweight, dependency-free password and passphrase generator for Node.js, written in strict TypeScript. Uses `node:crypto.randomInt()` for unbiased character and word selection and a cryptographic Fisher–Yates shuffle for password policies.
 
-Initial development: **0.1.0**. No audit or certification is claimed. No runtime dependencies, telemetry, network requests, filesystem access, logging, or secret storage in the generator.
+Versions 0.1.0 and 0.1.1 are published on npm; the API is still in initial development (0.x). No independent security audit or certification has been performed, and none is claimed. No runtime dependencies, telemetry, network requests, filesystem access, logging, or secret storage in the generator.
 
 ## Installation and compatibility
 
@@ -12,9 +12,9 @@ npm install @coder-safal/strong-password
 pnpm add @coder-safal/strong-password
 ```
 
-The npm package name is `@coder-safal/strong-password`. npm rejected the unscoped name `strong-password` because it is too similar to the existing `strongpassword` package. These installation commands apply after a successful publication. Publishing requires an npm account with permission to use the `@coder-safal` scope.
+The npm package name is `@coder-safal/strong-password`. npm rejected the unscoped name `strong-password` because it is too similar to the existing `strongpassword` package.
 
-Requires Node.js **22 or newer**. Locally verified on **22.23.3**; other Node.js 22+ versions are expected to work but are not claimed as tested. Core code targets Node.js, with no browser globals.
+Requires Node.js **22 or newer** (`engines: >=22.0.0`). The CI workflow runs the full check suite on Node.js 22.0.0, the latest 22.x and the latest 24.x; other versions are not claimed as tested. Core code targets Node.js only: it imports `node:crypto` and uses no browser globals.
 
 ## Usage
 
@@ -27,6 +27,7 @@ const password = generatePassword(); // 24 characters; all four groups guarantee
 const phrase = generatePassphrase(); // 10 independently selected words
 const token = generateRandomString({length: 32, characters: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'});
 const strength = estimatePasswordStrength(password);
+// strength.category is 'very-weak' | 'weak' | 'moderate' | 'strong'.
 // Pass these values to your application; avoid logging secrets.
 ```
 
@@ -36,6 +37,21 @@ CommonJS:
 const { generatePassword, generatePassphrase } = require('@coder-safal/strong-password');
 const password = generatePassword({length: 32});
 const phrase = generatePassphrase({words: 10, separator: '-'});
+```
+
+Handling invalid input: every function throws instead of returning a weaker or partial value.
+
+```js
+import { generatePassword } from '@coder-safal/strong-password';
+
+for (const options of [{length: 0}, {lenght: 32}, {characters: 'abc', symbols: false}]) {
+  try {
+    generatePassword(options);
+  } catch (error) {
+    // TypeError for wrong types or unknown options, RangeError for bounds and impossible policies.
+    if (!(error instanceof TypeError || error instanceof RangeError)) throw error;
+  }
+}
 ```
 
 TypeScript exports every public option and result type, with no default exports:
@@ -99,7 +115,7 @@ const value = generateRandomString({length: 32, characters: 'ABCDEFGHJKLMNPQRSTU
 | `symbolSuffix` | `false` | Append one independently selected built-in symbol, after the digit |
 | `wordList` | Bundled vocabulary | Array of 1–65,536 nonempty words |
 
-Words may repeat; sampling uses replacement. Every entry is validated before selection. Words cannot contain whitespace and are limited to 128 UTF-16 code units. Duplicate entries are removed. Capitalization uses JavaScript Unicode case mapping (which can expand a code point), and duplicates are removed again after capitalization. Custom lists are never mutated.
+Words may repeat; sampling uses replacement. Every entry is validated before selection, and arrays with empty slots are rejected. Words cannot contain whitespace and are limited to 128 UTF-16 code units. Duplicate entries are removed. Capitalization uses JavaScript Unicode case mapping (which can expand a code point), and duplicates are removed again after capitalization. Custom lists are never mutated.
 
 ```js
 import { generatePassphrase } from '@coder-safal/strong-password';
@@ -120,14 +136,30 @@ Accepts a well-formed Unicode string of at most 4096 code points (8192 UTF-16 co
 | `length` | Unicode code-point count |
 | `uniqueCharacters` | Distinct Unicode code points |
 | `estimatedAlphabetSize` | Observed classes: 26 lowercase, 26 uppercase, 10 digits, 33 other; at least unique count |
-| `estimatedBits` | Length × log2(alphabet size), reduced for heavy repetition and a few common patterns; rounded to two decimals |
-| `warnings` | Explanations including the heuristic limitation |
+| `estimatedBits` | Rounded to two decimals; see the model below |
+| `warnings` | Explanations of each reduction that applied, always including the heuristic limitation |
 
-**This is a heuristic, not measured entropy, a security guarantee, a cracking-time prediction, or a replacement for a reputable password-strength estimator.** It cannot reliably identify dictionaries, compromised passwords, human choices, or arbitrary patterns. The `strong` category does not certify safety. Use the actual generation process to reason about generated secrets.
+```js
+import { estimatePasswordStrength } from '@coder-safal/strong-password';
+const weak = estimatePasswordStrength('P@ssw0rd2024!');    // common word with substitutions: not 'strong'
+const run = estimatePasswordStrength('abcdefghijklmnop'); // sequential run: 'very-weak'
+```
+
+**What the estimate represents.** It starts from length × log2(estimated alphabet size), which is the entropy a string *would* have if every character had been chosen uniformly and independently from that alphabet. It then lowers that figure for structure that a guesser would try first:
+
+- runs of three or more identical characters;
+- ascending or descending runs of consecutive code points (`abcdef`, `98765`), counted as their first character, direction and length;
+- a small built-in list of very common password fragments (such as `password`, `qwerty`, `letmein`, `admin`), also matched with usual substitutions such as `@` for `a` and `0` for `o`, counted as a fixed small cost;
+- substrings of four or more code points that already appeared earlier, counted as a short back-reference;
+- strings made of one repeated unit, and strings that use far fewer distinct characters than random selection would, which are rated over the characters they actually use.
+
+**What it does not measure.** It has no dictionary beyond that short list, no knowledge of breached or leaked passwords, no model of names, dates, keyboard layouts beyond a few rows, or personal information, and no knowledge of how the string was produced. A human-chosen string that avoids the patterns above can be rated far higher than it deserves. It does not predict cracking time, and none is implied.
+
+**This is a heuristic, not measured entropy, a security guarantee, a certification, or a replacement for a password manager, breach monitoring, a reputable password-strength estimator, or an independent security review.** The `strong` category does not certify safety. Estimates can change between versions as the heuristic improves. To reason about secrets made by this package, use the generation process itself (for example, `log2(alphabet) × length` for `generateRandomString`) rather than this estimate.
 
 ## Validation and Unicode
 
-All options must be plain objects with recognized own properties. Unknown keys, accessors, explicit `undefined` or `null` values, invalid booleans, wrong types, malformed Unicode, and impossible policies throw. Omit an option to use its default. Numeric inputs must be finite safe integers within their documented bounds. Invalid types generally throw `TypeError`; numeric bounds, empty alphabets, and impossible policies throw `RangeError`. Do not depend on exact error wording.
+All options must be plain objects with recognized own properties. Unknown keys, symbol keys, accessors, explicit `undefined` or `null` values, invalid booleans, wrong types, malformed Unicode, and impossible policies throw. Omit an option to use its default. Only own data properties are read, each exactly once, so inherited properties (including a polluted `Object.prototype`) can never change a policy. Error messages name the option but never include generated values. Numeric inputs must be finite safe integers within their documented bounds. Invalid types generally throw `TypeError`; numeric bounds, empty alphabets, and impossible policies throw `RangeError`. Do not depend on exact error wording.
 
 Custom alphabets, exclusions, password lengths, random-string lengths, and estimator lengths operate on **Unicode code points**, not UTF-16 units or grapheme clusters. Combining marks are separate selectable characters; no Unicode normalization is performed. Alphabet and exclusion input strings are each bounded to 65,536 UTF-16 units. Lone surrogates are rejected. JavaScript `.length` can exceed the requested output length for emoji; use `Array.from(value).length`.
 
@@ -139,11 +171,11 @@ All security-sensitive randomness comes from Node's `node:crypto.randomInt()`, w
 
 The implementation never logs, stores, or transmits secrets. Callers control subsequent handling. JavaScript strings cannot reliably be erased from memory; garbage collection and immutable strings prevent guaranteed zeroization. Avoid retaining secrets longer than necessary. This package does not implement hashing, password storage, authentication, or encryption.
 
-Tests and algorithm review provide regression coverage; statistical tests cannot prove cryptographic security. No third-party security audit has been performed.
+Tests and algorithm review provide regression coverage, including tests that replace `randomInt()` to check every random bound and worst-case choice; statistical or repeated-trial tests cannot prove cryptographic security. No third-party security audit has been performed.
 
 ## Development and contributing
 
-Both npm and pnpm are supported for installation, development, and package verification. Verified with npm 10.9.9 and pnpm 10.32.1. From a clean checkout with the supported Node.js version, choose one workflow.
+Both npm and pnpm are supported for installation, development, and package verification. Locally verified with npm 10.9.9 and pnpm 10.28.0 on Node.js 22.23.5. From a clean checkout with the supported Node.js version, choose one workflow.
 
 Using npm:
 
@@ -175,6 +207,8 @@ Only TypeScript and Node.js type declarations are direct development dependencie
 
 ESM lives in `dist/esm`; CommonJS lives in `dist/cjs`. A nested `package.json` declares `type: commonjs`, so both `.js` and `.d.ts` files there have CommonJS semantics without requiring `.cjs`/`.d.cts` renaming. Conditional exports select the correct code and declarations for each consumer.
 
+The GitHub Actions workflow in `.github/workflows/ci.yml` runs the same checks with npm on Node.js 22.0.0, 22.x and 24.x, and with pnpm on 22.x.
+
 Contributions should include a focused explanation, regression coverage for changed behavior, and successful checks above. Preserve zero runtime dependencies and the documented security policy. Never put credentials or generated secrets in issues or commits. Repository: [Coder-safal/npm-package-strong-password-generator](https://github.com/Coder-safal/npm-package-strong-password-generator). Confirm release ownership and npm account attribution before publication.
 
 ## Publishing
@@ -200,7 +234,7 @@ npm view @coder-safal/strong-password version
 
 Then install the release in a separate sample project with `npm install @coder-safal/strong-password` and test both ESM and CommonJS imports. `npm run check:package` or `pnpm run check:package` also packs and installs into a temporary sample project and checks both module formats; the temporary files are removed afterward.
 
-Version 0.1.0 is for initial API development. Use semantic versioning: patch for compatible fixes, minor for compatible features, major for breaking changes. Stabilize the API and document limitations before 1.0.0.
+Versions 0.x are for initial API development. Use semantic versioning: patch for compatible fixes, minor for compatible features, major for breaking changes. Stabilize the API and document limitations before 1.0.0.
 
 ## License
 
