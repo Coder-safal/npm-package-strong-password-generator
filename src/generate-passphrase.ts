@@ -14,8 +14,11 @@ export function generatePassphrase(config: PassphraseOptions = {}): string {
     if (!Array.isArray(input) || input.length < 1 || input.length > MAX_WORD_LIST)
         throw new RangeError(`wordList must contain 1 to ${MAX_WORD_LIST} words`);
     const words: string[] = [];
-    for (const item of input) {
-        const word = string(item, 'wordList entry', MAX_WORD_LENGTH);
+    for (let i = 0; i < input.length; i++) {
+        // Read only own elements so array holes cannot fall through to Array.prototype.
+        if (!Object.hasOwn(input, i))
+            throw new TypeError('wordList must not contain empty slots');
+        const word = string(input[i], 'wordList entry', MAX_WORD_LENGTH);
         if (!word.length || /\s/u.test(word))
             throw new TypeError('Words must be nonempty and contain no whitespace');
         words.push(word);

@@ -19,20 +19,33 @@ export function string(value: unknown, name: string, max: number): string {
         throw new TypeError(`${name} must contain well-formed Unicode`);
     return value;
 }
+/**
+ * Validates an options object and returns a snapshot of its own data properties.
+ * Values are read exactly once from property descriptors into a null-prototype record,
+ * so inherited (for example prototype-polluted) properties and accessors can never
+ * change a policy, and later reads cannot observe different values.
+ */
 export function options(value: unknown, allowed: readonly string[]): Record<string, unknown> {
     if (value === null || typeof value !== 'object' || Array.isArray(value) ||
         ![Object.prototype, null].includes(Object.getPrototypeOf(value)))
         throw new TypeError('Options must be a plain object');
+    const result: Record<string, unknown> = Object.create(null);
     for (const key of Reflect.ownKeys(value)) {
-        if (typeof key !== 'string' || !allowed.includes(key))
-            throw new TypeError('Unknown option');
-        if (Object.getOwnPropertyDescriptor(value, key)?.get || Object.getOwnPropertyDescriptor(value, key)?.set)
+        if (typeof key !== 'string')
+            throw new TypeError('Symbol option keys are not supported');
+        if (!allowed.includes(key))
+            throw new TypeError(`Unknown option: ${key}`);
+        const descriptor = Reflect.getOwnPropertyDescriptor(value, key);
+        if (descriptor === undefined)
+            throw new TypeError(`${key} could not be read`);
+        if (descriptor.get || descriptor.set)
             throw new TypeError('Option accessors are not supported');
-        const item: unknown = Reflect.get(value, key);
+        const item: unknown = descriptor.value;
         if (item === undefined || item === null)
-            throw new TypeError(`${key} must not be undefined`);
+            throw new TypeError(`${key} must not be undefined or null`);
+        result[key] = item;
     }
-    return value as Record<string, unknown>;
+    return result;
 }
 export function bool(value: unknown, name: string, fallback: boolean): boolean {
     if (value === undefined)
