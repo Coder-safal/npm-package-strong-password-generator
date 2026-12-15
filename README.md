@@ -2,7 +2,7 @@
 
 A lightweight, dependency-free password and passphrase generator for Node.js, written in strict TypeScript. Uses `node:crypto.randomInt()` for unbiased character and word selection and a cryptographic Fisher–Yates shuffle for password policies.
 
-Versions 0.1.0 and 0.1.1 are published on npm; the API is still in initial development (0.x). No independent security audit or certification has been performed, and none is claimed. No runtime dependencies, telemetry, network requests, filesystem access, logging, or secret storage in the generator.
+Versions 0.1.0, 0.1.1 and 0.2.0 are published on npm; the API is still in initial development (0.x). No independent security audit or certification has been performed, and none is claimed. No runtime dependencies, telemetry, network requests, filesystem access, logging, or secret storage in the generator.
 
 ## Installation and compatibility
 

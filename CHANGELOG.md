@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-15
+
 - Security: read options only from their own data properties, once each. Previously a polluted `Object.prototype` (for example `length` or `symbols`) could silently weaken generated passwords and passphrases. Passphrase word lists with empty slots are now rejected instead of reading through to `Array.prototype`.
 - Fix `estimatePasswordStrength` rating long sequential runs such as `abcdefghijklmnopqrstuvwxyz` as strong; ascending and descending runs of consecutive code points are now counted as first character, direction and length.
 - Fix `estimatePasswordStrength` missing common words written with usual substitutions (`P@ssw0rd`), and extend its short common-fragment list.
