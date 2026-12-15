@@ -12,7 +12,7 @@ npm install @coder-safal/strong-password
 pnpm add @coder-safal/strong-password
 ```
 
-The npm package name is `@coder-safal/strong-password`. npm rejected the unscoped name `strong-password` because it is too similar to the existing `strongpassword` package.
+The npm package name is `@coder-safal/strong-password`.
 
 Requires Node.js **22 or newer** (`engines: >=22.0.0`). The CI workflow runs the full check suite on Node.js 22.0.0, the latest 22.x and the latest 24.x; other versions are not claimed as tested. Core code targets Node.js only: it imports `node:crypto` and uses no browser globals.
 

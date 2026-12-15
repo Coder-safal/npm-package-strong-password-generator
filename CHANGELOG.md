@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shorten the README package-name note.
+
 ## 0.2.0 — 2026-12-15
 
 - Security: read options only from their own data properties, once each. Previously a polluted `Object.prototype` (for example `length` or `symbols`) could silently weaken generated passwords and passphrases. Passphrase word lists with empty slots are now rejected instead of reading through to `Array.prototype`.
